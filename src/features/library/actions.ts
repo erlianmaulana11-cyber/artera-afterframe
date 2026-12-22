@@ -1,0 +1,239 @@
+// Semua perubahan data. Tiap fungsi menerima Library dan mengembalikan Library baru.
+// Kalau melanggar aturan, fungsi melempar Error dan tidak ada yang berubah.
+import { episodeIdsOfSeries, hasRecords, historyOf, isUnreleased } from './rules';
+import {
+  ASPECTS,
+  type AspectScores,
+  type Episode,
+  type Library,
+  type Movie,
+  type Profile,
+  type ReviewText,
+  type Season,
+  type Series,
+  type SeriesStatus,
+  type TitleRef,
+} from './types';
+
+export type CatalogMovie = Omit<Movie, 'id' | 'createdAt' | 'updatedAt'>;
+export type CatalogSeries = Omit<Series, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
+  seasons: { seasonNumber: number; name: string; episodes: Omit<Episode, 'id' | 'seasonId' | 'removedAt'>[] }[];
+};
+
+let counter = 0;
+export function newId(prefix: string): string {
+  counter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+const sameTitle = (ref: TitleRef) => (row: { movieId: string | null; seriesId: string | null }) =>
+  (ref.kind === 'movie' ? row.movieId : row.seriesId) === ref.id;
+
+const target = (ref: TitleRef) => ({
+  movieId: ref.kind === 'movie' ? ref.id : null,
+  seriesId: ref.kind === 'series' ? ref.id : null,
+});
+
+export function addMovie(lib: Library, item: CatalogMovie, watchedOn: string | null, now: string): Library {
+  if (lib.movies.some((m) => m.tmdbId === item.tmdbId)) throw new Error('Film ini sudah ada di arsip.');
+  const movie: Movie = { ...item, id: `movie-${item.tmdbId}`, createdAt: now, updatedAt: now };
+  const next = { ...lib, movies: [...lib.movies, movie] };
+  // Film selalu disimpan sekaligus dengan riwayat atau entri Watchlist.
+  return watchedOn
+    ? logMovie(next, movie.id, watchedOn)
+    : addToWatchlist(next, { kind: 'movie', id: movie.id }, now);
+}
+
+export function addSeries(lib: Library, item: CatalogSeries, status: SeriesStatus, now: string): Library {
+  if (lib.series.some((s) => s.tmdbId === item.tmdbId)) throw new Error('Series ini sudah ada di arsip.');
+  const { seasons: catalogSeasons, ...meta } = item;
+  const series: Series = { ...meta, id: `series-${item.tmdbId}`, status: 'on_hold', createdAt: now, updatedAt: now };
+  const seasons: Season[] = [];
+  const episodes: Episode[] = [];
+  for (const s of catalogSeasons) {
+    const seasonId = `${series.id}-s${s.seasonNumber}`;
+    seasons.push({ id: seasonId, seriesId: series.id, seasonNumber: s.seasonNumber, name: s.name, removedAt: null });
+    for (const e of s.episodes) {
+      episodes.push({ ...e, id: `${seasonId}-e${e.episodeNumber}`, seasonId, removedAt: null });
+    }
+  }
+  const next = {
+    ...lib,
+    series: [...lib.series, series],
+    seasons: [...lib.seasons, ...seasons],
+    episodes: [...lib.episodes, ...episodes],
+  };
+  return setStatus(next, series.id, status, now);
+}
+
+export function setStatus(lib: Library, seriesId: string, status: SeriesStatus, now: string): Library {
+  const ref: TitleRef = { kind: 'series', id: seriesId };
+  if (status === 'plan_to_watch' && historyOf(lib, ref).length > 0) {
+    throw new Error('Series yang sudah punya riwayat tontonan tidak bisa menjadi Plan to Watch.');
+  }
+  // Watchlist berisi series jika dan hanya jika statusnya Plan to Watch.
+  let watchlist = lib.watchlist;
+  const listed = watchlist.some(sameTitle(ref));
+  if (status === 'plan_to_watch' && !listed) {
+    watchlist = [...watchlist, { id: newId('wl'), ...target(ref), addedAt: now }];
+  } else if (status !== 'plan_to_watch' && listed) {
+    watchlist = watchlist.filter((w) => !sameTitle(ref)(w));
+  }
+  return {
+    ...lib,
+    watchlist,
+    series: lib.series.map((s) => (s.id === seriesId ? { ...s, status, updatedAt: now } : s)),
+  };
+}
+
+export function addToWatchlist(lib: Library, ref: TitleRef, now: string): Library {
+  if (ref.kind === 'series') return setStatus(lib, ref.id, 'plan_to_watch', now);
+  if (historyOf(lib, ref).length > 0) throw new Error('Film yang sudah ditonton tidak bisa masuk Watchlist.');
+  if (lib.watchlist.some(sameTitle(ref))) return lib;
+  return { ...lib, watchlist: [...lib.watchlist, { id: newId('wl'), ...target(ref), addedAt: now }] };
+}
+
+/** Film tanpa riwayat ikut dihapus. Series dengan catatan menjadi On Hold. */
+export function removeFromWatchlist(lib: Library, ref: TitleRef, now: string): Library {
+  if (ref.kind === 'movie') return deleteTitle(lib, ref);
+  return hasRecords(lib, ref) ? setStatus(lib, ref.id, 'on_hold', now) : deleteTitle(lib, ref);
+}
+
+export function logMovie(lib: Library, movieId: string, watchedOn: string): Library {
+  if (!watchedOn) throw new Error('Tanggal tonton wajib diisi.');
+  const duplicate = lib.watchHistory.some((w) => w.movieId === movieId && w.watchedOn === watchedOn);
+  return {
+    ...lib,
+    watchHistory: duplicate
+      ? lib.watchHistory
+      : [...lib.watchHistory, { id: newId('wh'), movieId, episodeId: null, watchedOn }],
+    watchlist: lib.watchlist.filter((w) => w.movieId !== movieId),
+  };
+}
+
+export function logEpisodes(lib: Library, episodeIds: string[], watchedOn: string, today: string, now: string): Library {
+  if (!watchedOn) throw new Error('Tanggal tonton wajib diisi.');
+  const have = new Set(lib.watchHistory.filter((w) => w.watchedOn === watchedOn).map((w) => w.episodeId));
+  const chosen = lib.episodes.filter((e) => episodeIds.includes(e.id));
+  if (chosen.some((e) => isUnreleased(e, today))) throw new Error('Episode yang belum rilis tidak bisa ditandai.');
+  const added = chosen
+    .filter((e) => !have.has(e.id))
+    .map((e) => ({ id: newId('wh'), movieId: null, episodeId: e.id, watchedOn }));
+  let next: Library = { ...lib, watchHistory: [...lib.watchHistory, ...added] };
+  const seriesIds = new Set(
+    chosen.map((e) => next.seasons.find((s) => s.id === e.seasonId)!.seriesId),
+  );
+  for (const seriesId of seriesIds) {
+    if (next.series.find((s) => s.id === seriesId)?.status === 'plan_to_watch') {
+      next = setStatus(next, seriesId, 'watching', now);
+    }
+  }
+  return next;
+}
+
+/** Judul yang akan kehilangan seluruh riwayatnya jika entri ini dihapus. */
+export function titleLosingHistory(lib: Library, entryIds: string[]): TitleRef | null {
+  const removing = new Set(entryIds);
+  const entry = lib.watchHistory.find((w) => removing.has(w.id));
+  if (!entry) return null;
+  let ref: TitleRef;
+  if (entry.movieId) {
+    ref = { kind: 'movie', id: entry.movieId };
+  } else {
+    const episode = lib.episodes.find((e) => e.id === entry.episodeId)!;
+    ref = { kind: 'series', id: lib.seasons.find((s) => s.id === episode.seasonId)!.seriesId };
+  }
+  return historyOf(lib, ref).every((w) => removing.has(w.id)) ? ref : null;
+}
+
+/** Jika riwayat terakhir ikut terhapus, `resolution` wajib diisi. */
+export function removeHistory(
+  lib: Library,
+  entryIds: string[],
+  now: string,
+  resolution?: 'watchlist' | 'delete',
+): Library {
+  const orphan = titleLosingHistory(lib, entryIds);
+  if (orphan && !resolution) throw new Error('Pilih dulu: pindahkan ke Watchlist atau hapus judul.');
+  if (orphan && resolution === 'delete') return deleteTitle(lib, orphan);
+  const removing = new Set(entryIds);
+  const next = { ...lib, watchHistory: lib.watchHistory.filter((w) => !removing.has(w.id)) };
+  return orphan ? addToWatchlist(next, orphan, now) : next;
+}
+
+export function deleteTitle(lib: Library, ref: TitleRef): Library {
+  const seasonIds = new Set(
+    ref.kind === 'series' ? lib.seasons.filter((s) => s.seriesId === ref.id).map((s) => s.id) : [],
+  );
+  const episodeIds = ref.kind === 'series' ? episodeIdsOfSeries(lib, ref.id) : new Set<string>();
+  const movieId = ref.kind === 'movie' ? ref.id : null;
+  const seriesId = ref.kind === 'series' ? ref.id : null;
+  return {
+    ...lib,
+    movies: lib.movies.filter((m) => m.id !== movieId),
+    series: lib.series.filter((s) => s.id !== seriesId),
+    seasons: lib.seasons.filter((s) => !seasonIds.has(s.id)),
+    episodes: lib.episodes.filter((e) => !episodeIds.has(e.id)),
+    watchHistory: lib.watchHistory.filter(
+      (w) => !(movieId && w.movieId === movieId) && !(w.episodeId && episodeIds.has(w.episodeId)),
+    ),
+    ratings: lib.ratings.filter(
+      (r) => !(movieId && r.movieId === movieId) && !(r.seasonId && seasonIds.has(r.seasonId)),
+    ),
+    reviews: lib.reviews.filter(
+      (r) =>
+        !(movieId && r.movieId === movieId) &&
+        !(seriesId && r.seriesId === seriesId) &&
+        !(r.seasonId && seasonIds.has(r.seasonId)),
+    ),
+    watchlist: lib.watchlist.filter((w) => !sameTitle(ref)(w)),
+    favorites: lib.favorites.filter((f) => !sameTitle(ref)(f)),
+  };
+}
+
+export function toggleFavorite(lib: Library, ref: TitleRef, now: string): Library {
+  const exists = lib.favorites.some(sameTitle(ref));
+  return {
+    ...lib,
+    favorites: exists
+      ? lib.favorites.filter((f) => !sameTitle(ref)(f))
+      : [...lib.favorites, { id: newId('fav'), ...target(ref), addedAt: now }],
+  };
+}
+
+export type RatingTarget = { movieId: string } | { seasonId: string };
+
+export function setRating(lib: Library, on: RatingTarget, scores: AspectScores): Library {
+  for (const a of ASPECTS) {
+    const v = scores[a];
+    if (v !== null && (v < 0 || v > 5 || !Number.isInteger(v * 2))) {
+      throw new Error('Nilai harus 0 sampai 5 dengan kenaikan 0,5.');
+    }
+  }
+  const movieId = 'movieId' in on ? on.movieId : null;
+  const seasonId = 'seasonId' in on ? on.seasonId : null;
+  const isTarget = (r: { movieId: string | null; seasonId: string | null }) =>
+    r.movieId === movieId && r.seasonId === seasonId;
+  const existing = lib.ratings.find(isTarget);
+  const rest = lib.ratings.filter((r) => !isTarget(r));
+  if (ASPECTS.every((a) => scores[a] === null)) return { ...lib, ratings: rest };
+  return { ...lib, ratings: [...rest, { ...scores, id: existing?.id ?? newId('rt'), movieId, seasonId }] };
+}
+
+export type ReviewTarget = { movieId: string } | { seriesId: string } | { seasonId: string };
+
+export function setReview(lib: Library, on: ReviewTarget, text: ReviewText): Library {
+  const movieId = 'movieId' in on ? on.movieId : null;
+  const seriesId = 'seriesId' in on ? on.seriesId : null;
+  const seasonId = 'seasonId' in on ? on.seasonId : null;
+  const isTarget = (r: { movieId: string | null; seriesId: string | null; seasonId: string | null }) =>
+    r.movieId === movieId && r.seriesId === seriesId && r.seasonId === seasonId;
+  const existing = lib.reviews.find(isTarget);
+  const rest = lib.reviews.filter((r) => !isTarget(r));
+  if (Object.values(text).every((v) => !v.trim())) return { ...lib, reviews: rest };
+  return { ...lib, reviews: [...rest, { ...text, id: existing?.id ?? newId('rv'), movieId, seriesId, seasonId }] };
+}
+
+export function setProfile(lib: Library, profile: Profile): Library {
+  return { ...lib, profile };
+}
