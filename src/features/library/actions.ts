@@ -131,6 +131,17 @@ export function logEpisodes(lib: Library, episodeIds: string[], watchedOn: strin
   return next;
 }
 
+export function setWatchDate(lib: Library, entryId: string, watchedOn: string, today: string): Library {
+  const entry = lib.watchHistory.find((w) => w.id === entryId);
+  if (!entry || !watchedOn) throw new Error('Tanggal tonton wajib diisi.');
+  if (watchedOn > today) throw new Error('Tanggal tonton tidak boleh di masa depan.');
+  const taken = lib.watchHistory.some(
+    (w) => w.id !== entryId && w.movieId === entry.movieId && w.episodeId === entry.episodeId && w.watchedOn === watchedOn,
+  );
+  if (taken) throw new Error('Sudah ada catatan tontonan di tanggal itu.');
+  return { ...lib, watchHistory: lib.watchHistory.map((w) => (w.id === entryId ? { ...w, watchedOn } : w)) };
+}
+
 /** Judul yang akan kehilangan seluruh riwayatnya jika entri ini dihapus. */
 export function titleLosingHistory(lib: Library, entryIds: string[]): TitleRef | null {
   const removing = new Set(entryIds);
