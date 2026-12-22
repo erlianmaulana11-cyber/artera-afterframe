@@ -10,6 +10,7 @@ import type { Library } from '../features/library/types';
 
 const ACCENTS = [['#a78bfa', 'Ungu'], ['#8fb8d8', 'Biru kabut'], ['#d9b777', 'Kuningan'], ['#9cc3a0', 'Hijau sage']];
 const ZONES = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'];
+const PREVIEW = Boolean(import.meta.env.VITE_PREVIEW);
 
 function download(name: string, type: string, content: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
@@ -66,12 +67,13 @@ export default function Settings() {
       </Section>
       <Section title="Cadangan data">
         <div className="flex flex-wrap gap-2">
-          <Button onClick={exportJson}><Download size={16} />Export JSON</Button>
-          <Button onClick={() => download(`afterframe-${today}.csv`, 'text/csv', toCsv(lib))}><Download size={16} />Export CSV</Button>
+          <Button disabled={PREVIEW} onClick={exportJson}><Download size={16} />Export JSON</Button>
+          <Button disabled={PREVIEW} onClick={() => download(`afterframe-${today}.csv`, 'text/csv', toCsv(lib))}><Download size={16} />Export CSV</Button>
           <label className={`${buttonClass()} cursor-pointer focus-within:outline-2 focus-within:outline-accent`}>
             <Upload size={16} />Import JSON<input type="file" accept="application/json,.json" className="sr-only" onChange={pick} />
           </label>
         </div>
+        {PREVIEW && <p className="mt-3 text-sm text-muted">Pratinjau online memblokir unduhan. Export bisa dipakai saat aplikasi dijalankan di komputer.</p>}
         {importError && <p role="alert" className="mt-3 text-sm text-danger">{importError}</p>}
       </Section>
       <Section title="Kelola data">
@@ -91,7 +93,7 @@ export default function Settings() {
         <ConfirmDialog title="Ganti seluruh data?" confirmLabel="Ganti data" onClose={() => setIncoming(null)}
           onConfirm={() => { run(() => incoming, 'Cadangan dipulihkan.'); setName(incoming.profile.displayName); }}>
           <p>Cadangan berisi {incoming.movies.length} film dan {incoming.series.length} series. Data sekarang akan diganti seluruhnya.</p>
-          <Button className="mt-4" onClick={exportJson}><Download size={16} />Unduh data sekarang dulu</Button>
+          <Button className="mt-4" disabled={PREVIEW} onClick={exportJson}><Download size={16} />Unduh data sekarang dulu</Button>
         </ConfirmDialog>
       )}
       {confirm && (

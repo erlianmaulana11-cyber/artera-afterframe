@@ -1,14 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, HashRouter } from 'react-router-dom';
+import { BrowserRouter, MemoryRouter } from 'react-router-dom';
 import App from './App';
 import { Button } from './components/ui';
 import { LibraryProvider } from './features/library/store';
 import './index.css';
 
-// HashRouter dipakai hanya untuk build pratinjau satu file.
-const Router = import.meta.env.VITE_HASH_ROUTER ? HashRouter : BrowserRouter;
+// Build pratinjau satu file tidak punya alamat halaman sendiri, jadi rute disimpan di memori.
+const Router = import.meta.env.VITE_PREVIEW ? MemoryRouter : BrowserRouter;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
