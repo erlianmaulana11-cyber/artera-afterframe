@@ -93,6 +93,18 @@ Jalankan isi `supabase/migrations/` berurutan di **SQL Editor** proyek baru.
 
 Cara membaca alurnya: tombol di halaman memanggil `run(...)` dari `store.tsx`, yang menjalankan satu fungsi di `actions.ts`, lalu layar digambar ulang.
 
+## Deploy ke Vercel
+
+1. Masuk ke [vercel.com](https://vercel.com) dengan akun GitHub.
+2. **Add New → Project**, pilih repo `artera-afterframe`. Framework terdeteksi otomatis sebagai Vite.
+3. Buka **Environment Variables**, isi keempat variabel dari `.env.local`:
+   `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `TMDB_READ_ACCESS_TOKEN`, `OWNER_USER_ID`.
+4. Klik **Deploy**.
+
+Setiap `git push` ke `main` akan men-deploy ulang. Jika variabel diubah, jalankan **Redeploy**.
+
+TypeScript sengaja ditahan di versi 6 karena builder fungsi Vercel belum mendukung TypeScript 7.
+
 ## Keamanan
 
 - Setiap tabel memakai Row Level Security: akun hanya bisa membaca dan menulis barisnya sendiri.
