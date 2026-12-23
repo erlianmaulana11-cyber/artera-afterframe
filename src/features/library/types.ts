@@ -32,6 +32,7 @@ export interface Series {
 export interface Season {
   id: string;
   seriesId: string;
+  tmdbId: number;
   seasonNumber: number; // 0 = episode spesial
   name: string;
   removedAt: string | null;
@@ -40,6 +41,7 @@ export interface Season {
 export interface Episode {
   id: string;
   seasonId: string;
+  tmdbId: number;
   episodeNumber: number;
   title: string;
   airDate: string | null; // null = tanggal tayang tidak diketahui

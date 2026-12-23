@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Poster } from '../../components/Poster';
 import { Button, Dialog, Segmented } from '../../components/ui';
 import { STATUS_LABEL } from '../series/status';
-import { addMovie, addSeries, type CatalogMovie, type CatalogSeries } from './actions';
+import { addMovie, addSeries, newId, type CatalogMovie, type CatalogSeries } from './actions';
 import { MOVIES, SERIES } from './catalog';
 import { useLibrary } from './store';
 import type { SeriesStatus } from './types';
@@ -39,14 +39,15 @@ export function AddTitleDialog({ kind, onClose }: { kind: 'movie' | 'series'; on
   const owned = new Set((kind === 'movie' ? lib.movies : lib.series).map((t) => t.tmdbId));
 
   const save = () => {
+    const id = newId();
     const ok = run((l, _t, now) =>
       kind === 'movie'
-        ? addMovie(l, picked as CatalogMovie, mode === 'watched' ? date : null, now)
-        : addSeries(l, picked as CatalogSeries, status, now),
+        ? addMovie(l, picked as CatalogMovie, mode === 'watched' ? date : null, now, id)
+        : addSeries(l, picked as CatalogSeries, status, now, id),
     `“${picked!.title}” ditambahkan.`);
     if (!ok) return;
     onClose();
-    navigate(`/${kind === 'movie' ? 'movies' : 'series'}/${kind}-${picked!.tmdbId}`);
+    navigate(`/${kind === 'movie' ? 'movies' : 'series'}/${id}`);
   };
 
   return (

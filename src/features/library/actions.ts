@@ -17,13 +17,17 @@ import {
 
 export type CatalogMovie = Omit<Movie, 'id' | 'createdAt' | 'updatedAt'>;
 export type CatalogSeries = Omit<Series, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
-  seasons: { seasonNumber: number; name: string; episodes: Omit<Episode, 'id' | 'seasonId' | 'removedAt'>[] }[];
+  seasons: { seasonNumber: number; name: string; episodes: Omit<Episode, 'id' | 'seasonId' | 'tmdbId' | 'removedAt'>[] }[];
 };
 
-let counter = 0;
-export function newId(prefix: string): string {
-  counter += 1;
-  return `${prefix}-${Date.now().toString(36)}-${counter.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+// crypto.randomUUID tidak ada di halaman http selain localhost (misalnya dibuka dari HP lewat IP laptop),
+// jadi UUID v4 dibuat dari getRandomValues yang selalu tersedia.
+export function newId(): string {
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (n) => n.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 const sameTitle = (ref: TitleRef) => (row: { movieId: string | null; seriesId: string | null }) =>
@@ -34,9 +38,9 @@ const target = (ref: TitleRef) => ({
   seriesId: ref.kind === 'series' ? ref.id : null,
 });
 
-export function addMovie(lib: Library, item: CatalogMovie, watchedOn: string | null, now: string): Library {
+export function addMovie(lib: Library, item: CatalogMovie, watchedOn: string | null, now: string, id = newId()): Library {
   if (lib.movies.some((m) => m.tmdbId === item.tmdbId)) throw new Error('Film ini sudah ada di arsip.');
-  const movie: Movie = { ...item, id: `movie-${item.tmdbId}`, createdAt: now, updatedAt: now };
+  const movie: Movie = { ...item, id, createdAt: now, updatedAt: now };
   const next = { ...lib, movies: [...lib.movies, movie] };
   // Film selalu disimpan sekaligus dengan riwayat atau entri Watchlist.
   return watchedOn
@@ -44,17 +48,17 @@ export function addMovie(lib: Library, item: CatalogMovie, watchedOn: string | n
     : addToWatchlist(next, { kind: 'movie', id: movie.id }, now);
 }
 
-export function addSeries(lib: Library, item: CatalogSeries, status: SeriesStatus, now: string): Library {
+export function addSeries(lib: Library, item: CatalogSeries, status: SeriesStatus, now: string, id = newId()): Library {
   if (lib.series.some((s) => s.tmdbId === item.tmdbId)) throw new Error('Series ini sudah ada di arsip.');
   const { seasons: catalogSeasons, ...meta } = item;
-  const series: Series = { ...meta, id: `series-${item.tmdbId}`, status: 'on_hold', createdAt: now, updatedAt: now };
+  const series: Series = { ...meta, id, status: 'on_hold', createdAt: now, updatedAt: now };
   const seasons: Season[] = [];
   const episodes: Episode[] = [];
   for (const s of catalogSeasons) {
-    const seasonId = `${series.id}-s${s.seasonNumber}`;
-    seasons.push({ id: seasonId, seriesId: series.id, seasonNumber: s.seasonNumber, name: s.name, removedAt: null });
+    const seasonId = newId();
+    seasons.push({ id: seasonId, seriesId: series.id, tmdbId: item.tmdbId * 100 + s.seasonNumber, seasonNumber: s.seasonNumber, name: s.name, removedAt: null });
     for (const e of s.episodes) {
-      episodes.push({ ...e, id: `${seasonId}-e${e.episodeNumber}`, seasonId, removedAt: null });
+      episodes.push({ ...e, id: newId(), seasonId, tmdbId: item.tmdbId * 100000 + s.seasonNumber * 1000 + e.episodeNumber, removedAt: null });
     }
   }
   const next = {
@@ -75,7 +79,7 @@ export function setStatus(lib: Library, seriesId: string, status: SeriesStatus, 
   let watchlist = lib.watchlist;
   const listed = watchlist.some(sameTitle(ref));
   if (status === 'plan_to_watch' && !listed) {
-    watchlist = [...watchlist, { id: newId('wl'), ...target(ref), addedAt: now }];
+    watchlist = [...watchlist, { id: newId(), ...target(ref), addedAt: now }];
   } else if (status !== 'plan_to_watch' && listed) {
     watchlist = watchlist.filter((w) => !sameTitle(ref)(w));
   }
@@ -90,7 +94,7 @@ export function addToWatchlist(lib: Library, ref: TitleRef, now: string): Librar
   if (ref.kind === 'series') return setStatus(lib, ref.id, 'plan_to_watch', now);
   if (historyOf(lib, ref).length > 0) throw new Error('Film yang sudah ditonton tidak bisa masuk Watchlist.');
   if (lib.watchlist.some(sameTitle(ref))) return lib;
-  return { ...lib, watchlist: [...lib.watchlist, { id: newId('wl'), ...target(ref), addedAt: now }] };
+  return { ...lib, watchlist: [...lib.watchlist, { id: newId(), ...target(ref), addedAt: now }] };
 }
 
 /** Film tanpa riwayat ikut dihapus. Series dengan catatan menjadi On Hold. */
@@ -106,7 +110,7 @@ export function logMovie(lib: Library, movieId: string, watchedOn: string): Libr
     ...lib,
     watchHistory: duplicate
       ? lib.watchHistory
-      : [...lib.watchHistory, { id: newId('wh'), movieId, episodeId: null, watchedOn }],
+      : [...lib.watchHistory, { id: newId(), movieId, episodeId: null, watchedOn }],
     watchlist: lib.watchlist.filter((w) => w.movieId !== movieId),
   };
 }
@@ -118,7 +122,7 @@ export function logEpisodes(lib: Library, episodeIds: string[], watchedOn: strin
   if (chosen.some((e) => isUnreleased(e, today))) throw new Error('Episode yang belum rilis tidak bisa ditandai.');
   const added = chosen
     .filter((e) => !have.has(e.id))
-    .map((e) => ({ id: newId('wh'), movieId: null, episodeId: e.id, watchedOn }));
+    .map((e) => ({ id: newId(), movieId: null, episodeId: e.id, watchedOn }));
   let next: Library = { ...lib, watchHistory: [...lib.watchHistory, ...added] };
   const seriesIds = new Set(
     chosen.map((e) => next.seasons.find((s) => s.id === e.seasonId)!.seriesId),
@@ -208,7 +212,7 @@ export function toggleFavorite(lib: Library, ref: TitleRef, now: string): Librar
     ...lib,
     favorites: exists
       ? lib.favorites.filter((f) => !sameTitle(ref)(f))
-      : [...lib.favorites, { id: newId('fav'), ...target(ref), addedAt: now }],
+      : [...lib.favorites, { id: newId(), ...target(ref), addedAt: now }],
   };
 }
 
@@ -228,7 +232,7 @@ export function setRating(lib: Library, on: RatingTarget, scores: AspectScores):
   const existing = lib.ratings.find(isTarget);
   const rest = lib.ratings.filter((r) => !isTarget(r));
   if (ASPECTS.every((a) => scores[a] === null)) return { ...lib, ratings: rest };
-  return { ...lib, ratings: [...rest, { ...scores, id: existing?.id ?? newId('rt'), movieId, seasonId }] };
+  return { ...lib, ratings: [...rest, { ...scores, id: existing?.id ?? newId(), movieId, seasonId }] };
 }
 
 export type ReviewTarget = { movieId: string } | { seriesId: string } | { seasonId: string };
@@ -242,7 +246,7 @@ export function setReview(lib: Library, on: ReviewTarget, text: ReviewText): Lib
   const existing = lib.reviews.find(isTarget);
   const rest = lib.reviews.filter((r) => !isTarget(r));
   if (Object.values(text).every((v) => !v.trim())) return { ...lib, reviews: rest };
-  return { ...lib, reviews: [...rest, { ...text, id: existing?.id ?? newId('rv'), movieId, seriesId, seasonId }] };
+  return { ...lib, reviews: [...rest, { ...text, id: existing?.id ?? newId(), movieId, seriesId, seasonId }] };
 }
 
 export function setProfile(lib: Library, profile: Profile): Library {

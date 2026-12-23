@@ -27,7 +27,7 @@ const sideLink = ({ isActive }: { isActive: boolean }) =>
   `flex min-h-11 items-center gap-3 rounded-md px-3 text-sm ${isActive ? 'bg-card text-paper [&>svg]:text-accent' : 'text-muted hover:text-paper'}`;
 
 export function Layout() {
-  const { toast } = useLibrary();
+  const { toast, saving } = useLibrary();
   const { pathname } = useLocation();
   const [more, setMore] = useState(false);
   useEffect(() => { setMore(false); window.scrollTo(0, 0); }, [pathname]);
@@ -51,6 +51,7 @@ export function Layout() {
       <div className="border-b border-line px-4 py-4 lg:hidden"><Brand /></div>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-28 pt-6 outline-none sm:px-8 lg:pb-16 lg:pt-10">
+        {saving && <p role="status" className="fixed right-3 top-3 z-30 rounded-md bg-card px-3 py-1.5 text-xs text-muted">Menyimpan…</p>}
         <Outlet />
       </main>
 

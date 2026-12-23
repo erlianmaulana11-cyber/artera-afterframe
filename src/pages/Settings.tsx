@@ -6,6 +6,7 @@ import { setProfile } from '../features/library/actions';
 import { parseBackup, toCsv, toJson } from '../features/library/backup';
 import { ConfirmDialog } from '../features/library/dialogs';
 import { useLibrary } from '../features/library/store';
+import { AccountSettings } from '../features/auth/AccountSettings';
 import type { Library } from '../features/library/types';
 
 const ACCENTS = [['#a78bfa', 'Ungu'], ['#8fb8d8', 'Biru kabut'], ['#d9b777', 'Kuningan'], ['#9cc3a0', 'Hijau sage']];
@@ -22,7 +23,7 @@ function download(name: string, type: string, content: string) {
 }
 
 export default function Settings() {
-  const { lib, run, reset, today } = useLibrary();
+  const { lib, run, reset, today, demo, email } = useLibrary();
   const [name, setName] = useState(lib.profile.displayName);
   const [incoming, setIncoming] = useState<Library | null>(null);
   const [importError, setImportError] = useState('');
@@ -77,21 +78,25 @@ export default function Settings() {
         {importError && <p role="alert" className="mt-3 text-sm text-danger">{importError}</p>}
       </Section>
       <Section title="Kelola data">
-        <p className="mb-4 text-sm text-muted">Versi ini menyimpan data contoh di browser yang sedang dipakai saja.</p>
+        <p className="mb-4 text-sm text-muted">{demo ? 'Mode contoh: data disimpan di browser ini saja.' : 'Data tersimpan di database akun Anda.'}</p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setConfirm('reset')}>Kembalikan data contoh</Button>
+          {reset && <Button onClick={() => setConfirm('reset')}>Kembalikan data contoh</Button>}
           <Button variant="danger" onClick={() => setConfirm('clear')}>Kosongkan arsip</Button>
         </div>
       </Section>
       <Section title="Akun">
-        <p className="mb-4 max-w-lg text-sm text-muted">Email, ganti password, dan logout sungguhan tersedia setelah Supabase dipasang di Phase 3.</p>
-        <Link to="/login" className={buttonClass()}><LogOut size={16} />Lihat halaman login</Link>
+        {demo ? (
+          <>
+            <p className="mb-4 max-w-lg text-sm text-muted">Mode contoh tidak punya akun. Isi .env.local untuk memakai Supabase.</p>
+            <Link to="/login" className={buttonClass()}><LogOut size={16} />Lihat halaman login</Link>
+          </>
+        ) : <AccountSettings email={email} />}
       </Section>
       <p className="mt-12 text-xs text-muted">This product uses the TMDB API but is not endorsed or certified by TMDB. Data TMDB mulai dipakai di Phase 4.</p>
 
       {incoming && (
         <ConfirmDialog title="Ganti seluruh data?" confirmLabel="Ganti data" onClose={() => setIncoming(null)}
-          onConfirm={() => { run(() => incoming, 'Cadangan dipulihkan.'); setName(incoming.profile.displayName); }}>
+          onConfirm={() => { run(() => incoming, 'Cadangan dipulihkan.', true); setName(incoming.profile.displayName); }}>
           <p>Cadangan berisi {incoming.movies.length} film dan {incoming.series.length} series. Data sekarang akan diganti seluruhnya.</p>
           <Button className="mt-4" disabled={PREVIEW} onClick={exportJson}><Download size={16} />Unduh data sekarang dulu</Button>
         </ConfirmDialog>
@@ -99,7 +104,7 @@ export default function Settings() {
       {confirm && (
         <ConfirmDialog title={confirm === 'reset' ? 'Kembalikan data contoh?' : 'Kosongkan arsip?'} confirmLabel={confirm === 'reset' ? 'Kembalikan' : 'Kosongkan'} onClose={() => setConfirm(null)}
           onConfirm={() => {
-            if (confirm === 'reset') reset();
+            if (confirm === 'reset') reset?.();
             else run((l) => ({ ...l, movies: [], series: [], seasons: [], episodes: [], watchHistory: [], ratings: [], reviews: [], watchlist: [], favorites: [] }), 'Arsip dikosongkan.');
           }}>
           Perubahan yang sudah Anda buat akan hilang.

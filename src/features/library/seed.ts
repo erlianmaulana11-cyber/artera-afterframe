@@ -27,7 +27,7 @@ export function createSeed(today: string): Library {
 
   const film = (tmdbId: number, ago: number, s?: AspectScores, review?: Partial<ReviewText>, favorite = false) => {
     lib = act.addMovie(lib, MOVIES.find((m) => m.tmdbId === tmdbId)!, daysAgo(ago), stamp(ago));
-    const id = `movie-${tmdbId}`;
+    const id = lib.movies.at(-1)!.id;
     if (s) lib = act.setRating(lib, { movieId: id }, s);
     if (review) lib = act.setReview(lib, { movieId: id }, text(review));
     if (favorite) lib = act.toggleFavorite(lib, { kind: 'movie', id }, stamp(ago));
@@ -55,11 +55,12 @@ export function createSeed(today: string): Library {
 
   const series = (tmdbId: number, status: SeriesStatus, ago: number) => {
     lib = act.addSeries(lib, SERIES.find((s) => s.tmdbId === tmdbId)!, status, stamp(ago));
-    return `series-${tmdbId}`;
+    return lib.series.at(-1)!.id;
   };
   /** Tandai `count` episode pertama sebuah season, berjarak `gap` hari, berakhir `ago` hari lalu. */
+  const seasonOf = (seriesId: string, n: number) => lib.seasons.find((s) => s.seriesId === seriesId && s.seasonNumber === n)!.id;
   const watch = (seriesId: string, season: number, count: number, ago: number, gap = 1) => {
-    const eps = episodesOf(lib, `${seriesId}-s${season}`).slice(0, count);
+    const eps = episodesOf(lib, seasonOf(seriesId, season)).slice(0, count);
     eps.forEach((e, i) => {
       lib = act.logEpisodes(lib, [e.id], daysAgo(ago + (eps.length - 1 - i) * gap), today, stamp(ago));
     });
@@ -69,14 +70,14 @@ export function createSeed(today: string): Library {
   watch(tide, 1, 6, 200);
   watch(tide, 2, 4, 5, 3);
   watch(tide, 0, 1, 190);
-  lib = act.setRating(lib, { seasonId: `${tide}-s1` }, scores(4.5, 4, 4, 4.5, 4.5));
-  lib = act.setRating(lib, { seasonId: `${tide}-s2` }, scores(4, null, 4.5, null, null));
+  lib = act.setRating(lib, { seasonId: seasonOf(tide, 1) }, scores(4.5, 4, 4, 4.5, 4.5));
+  lib = act.setRating(lib, { seasonId: seasonOf(tide, 2) }, scores(4, null, 4.5, null, null));
   lib = act.setReview(lib, { seriesId: tide }, text({ thoughts: 'Pelan, rapi, dan tiap kasus meninggalkan bekas.' }));
   lib = act.toggleFavorite(lib, { kind: 'series', id: tide }, stamp(200));
 
   const house = series(202, 'completed', 140);
   watch(house, 1, 6, 60, 4);
-  lib = act.setRating(lib, { seasonId: `${house}-s1` }, scores(4, 5, 3.5, 4, 4));
+  lib = act.setRating(lib, { seasonId: seasonOf(house, 1) }, scores(4, 5, 3.5, 4, 4));
   lib = act.setReview(lib, { seriesId: house }, text({ moments: 'Makan malam di episode dua.' }));
 
   const north = series(203, 'watching', 30);
@@ -84,7 +85,7 @@ export function createSeed(today: string): Library {
 
   const kitchen = series(204, 'watching', 400);
   watch(kitchen, 1, 5, 150, 2);
-  lib = act.setRating(lib, { seasonId: `${kitchen}-s1` }, scores(3.5, 4, 3, 3.5, 4.5));
+  lib = act.setRating(lib, { seasonId: seasonOf(kitchen, 1) }, scores(3.5, 4, 3, 3.5, 4.5));
 
   series(205, 'plan_to_watch', 15);
   return lib;
