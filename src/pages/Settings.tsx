@@ -92,7 +92,7 @@ export default function Settings() {
           </>
         ) : <AccountSettings email={email} />}
       </Section>
-      <p className="mt-12 text-xs text-muted">This product uses the TMDB API but is not endorsed or certified by TMDB. Data TMDB mulai dipakai di Phase 4.</p>
+      <p className="mt-12 text-xs text-muted">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
 
       {incoming && (
         <ConfirmDialog title="Ganti seluruh data?" confirmLabel="Ganti data" onClose={() => setIncoming(null)}

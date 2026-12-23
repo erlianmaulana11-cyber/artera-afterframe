@@ -2,7 +2,7 @@
 
 Every Story Leaves Something Behind. Arsip film dan TV series pribadi.
 
-**Status: Phase 3 (login dan database Supabase).** Data TMDB menyusul di Phase 4.
+**Status: Phase 4 (Supabase dan TMDB).**
 
 ## Menjalankan di komputer
 
@@ -43,6 +43,23 @@ Tanpa `.env.local`, aplikasi berjalan dalam mode contoh (data di browser saja).
 
 Proyek gratis Supabase bisa dijeda jika lama tidak dipakai; aktifkan lagi dari dashboard.
 
+## Menghubungkan TMDB
+
+1. Daftar di [themoviedb.org](https://www.themoviedb.org), buka **Settings → API**, lalu salin **API Read Access Token**.
+2. Cari ID akun Anda di Supabase: **Authentication → Users**, kolom **UID**.
+3. Tambahkan ke `.env.local`:
+
+   ```
+   TMDB_READ_ACCESS_TOKEN=token-dari-tmdb
+   OWNER_USER_ID=uid-akun-anda
+   ```
+
+4. Hentikan `npm run dev` (Ctrl+C), lalu jalankan lagi.
+
+Kedua variabel ini **tanpa** awalan `VITE_`, sehingga hanya dibaca server (`api/tmdb.ts`) dan tidak pernah dikirim ke browser.
+
+Detail series disinkronkan otomatis jika sudah lebih dari 24 jam, atau lewat tombol **Perbarui dari TMDB**.
+
 ### Membuat ulang database
 
 Jalankan isi `supabase/migrations/` berurutan di **SQL Editor** proyek baru.
@@ -62,6 +79,9 @@ Jalankan isi `supabase/migrations/` berurutan di **SQL Editor** proyek baru.
 | `src/features/library/cloud.ts` | Membaca tabel dan mengirim hanya baris yang berubah |
 | `src/features/auth/` | Login, logout, ganti password |
 | `src/lib/supabase.ts` | Koneksi Supabase |
+| `api/tmdb.ts` | Perantara ke TMDB, hanya untuk pemilik |
+| `src/features/library/source.ts` | Sumber judul: TMDB atau katalog contoh |
+| `src/features/series/sync.ts` | Aturan sinkronisasi season dan episode |
 | `supabase/migrations/` | Tabel, aturan data, dan Row Level Security |
 | `src/features/library/backup.ts` | Export dan import |
 | `src/features/library/catalog.ts` | Katalog contoh (judul fiktif), pengganti TMDB |
@@ -79,8 +99,12 @@ Cara membaca alurnya: tombol di halaman memanggil `run(...)` dari `store.tsx`, y
 - Aturan penting (Watchlist, riwayat tontonan, rating) juga dijaga oleh database.
 - Perhitungan overall series dan progress dilakukan di aplikasi (`rules.ts`); view `series_progress` dan `series_ratings` dari rancangan Phase 1 tidak dibuat.
 
-## Yang masih contoh
+## Batasan yang diketahui
 
-- Katalog judul masih fiktif dan posternya digambar dengan SVG.
-- Pencarian, sinkronisasi TMDB, dan pencocokan episode pengganti dibuat di Phase 4.
-- Cadangan JSON dari versi Phase 2 tidak bisa diimpor ke database (format ID berbeda).
+- Judul dan sinopsis diambil dalam bahasa Inggris (`en-US`) karena data Indonesia di TMDB sering kosong.
+- Data film tidak diperbarui otomatis setelah ditambahkan.
+- Pemeriksaan "data sinkronisasi lebih lama" dilakukan di aplikasi, bukan di database; hindari menyinkronkan series yang sama dari dua perangkat bersamaan.
+- Mode contoh (tanpa `.env.local`) memakai katalog fiktif dan `localStorage`.
+- Cadangan JSON dari mode contoh tidak bisa diimpor ke database (format ID berbeda).
+
+This product uses the TMDB API but is not endorsed or certified by TMDB.

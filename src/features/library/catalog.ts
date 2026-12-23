@@ -1,4 +1,4 @@
-// Katalog contoh. Semua judul fiktif. Di Phase 4 hasil pencarian datang dari TMDB.
+// Katalog mode contoh. Semua judul fiktif; dengan Supabase, pencarian memakai TMDB.
 import type { CatalogMovie, CatalogSeries } from './actions';
 
 const movie = (

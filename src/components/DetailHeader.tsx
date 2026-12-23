@@ -16,11 +16,11 @@ export function DetailHeader({ title, facts, children, onDelete }: {
   return (
     <header>
       <div className="relative -mx-4 -mt-6 h-40 overflow-hidden sm:mx-0 sm:mt-0 sm:h-64 sm:rounded-lg">
-        <Backdrop seed={item.tmdbId} />
+        <Backdrop seed={item.tmdbId} path={item.backdropPath} />
         <div className="absolute inset-0 bg-gradient-to-t from-ink to-transparent" />
       </div>
       <div className="relative -mt-16 flex flex-col gap-6 sm:flex-row sm:px-6">
-        <div className="w-32 shrink-0 sm:w-48"><Poster title={item.title} seed={item.tmdbId} className="border border-line" /></div>
+        <div className="w-32 shrink-0 sm:w-48"><Poster title={item.title} seed={item.tmdbId} path={item.posterPath} className="border border-line" /></div>
         <div className="min-w-0 flex-1 sm:pt-20">
           <h1 className="display break-words text-3xl sm:text-4xl">{item.title}</h1>
           {item.originalTitle !== item.title && <p className="mt-1 text-sm text-muted">Judul asli: {item.originalTitle}</p>}

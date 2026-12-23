@@ -1,4 +1,14 @@
-// Poster dan backdrop contoh, digambar dengan SVG. Di Phase 4 diganti gambar TMDB.
+// Poster dan backdrop dari TMDB. Jika tidak ada gambarnya, digambar dengan SVG.
+import { useState } from 'react';
+
+const IMAGES = 'https://image.tmdb.org/t/p/';
+
+/** Alamat gambar TMDB, atau null jika tidak ada atau gagal dimuat. */
+function useImage(path: string | null | undefined, size: string) {
+  const [broken, setBroken] = useState<string | null>(null);
+  const src = path && path !== broken ? `${IMAGES}${size}${path}` : null;
+  return { src, onError: () => setBroken(path ?? null) };
+}
 const PALETTES = [
   ['#1f2a37', '#c2684a', '#f0dcc0'],
   ['#16302b', '#7f9c7a', '#e9e2c8'],
@@ -52,8 +62,12 @@ function wrap(title: string): string[] {
   return lines;
 }
 
-export function Poster({ title, seed, className = '' }: { title: string; seed: number; className?: string }) {
+export function Poster({ title, seed, path, className = '' }: { title: string; seed: number; path?: string | null; className?: string }) {
+  const { src, onError } = useImage(path, 'w342');
   const lines = wrap(title);
+  if (src) {
+    return <img src={src} onError={onError} alt={`Poster ${title}`} loading="lazy" className={`block aspect-[2/3] w-full rounded-md object-cover ${className}`} />;
+  }
   return (
     <svg viewBox="0 0 200 300" role="img" aria-label={`Poster ${title}`} className={`block aspect-[2/3] w-full rounded-md ${className}`}>
       <Art seed={seed} w={200} h={300} />
@@ -67,7 +81,9 @@ export function Poster({ title, seed, className = '' }: { title: string; seed: n
   );
 }
 
-export function Backdrop({ seed, className = '' }: { seed: number; className?: string }) {
+export function Backdrop({ seed, path, className = '' }: { seed: number; path?: string | null; className?: string }) {
+  const { src, onError } = useImage(path, 'w1280');
+  if (src) return <img src={src} onError={onError} alt="" className={`block h-full w-full object-cover ${className}`} />;
   return (
     <svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className={`block h-full w-full ${className}`}>
       <Art seed={seed} w={800} h={340} />

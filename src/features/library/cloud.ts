@@ -6,8 +6,8 @@ type Key = Exclude<keyof Library, 'profile'>;
 type Row = Record<string, unknown>;
 
 export const TABLES: Record<Key, { table: string; fields: string[] }> = {
-  movies: { table: 'movies', fields: ['id', 'tmdbId', 'title', 'originalTitle', 'synopsis', 'releaseDate', 'genres', 'runtime', 'createdAt', 'updatedAt'] },
-  series: { table: 'tv_series', fields: ['id', 'tmdbId', 'title', 'originalTitle', 'synopsis', 'firstAirDate', 'genres', 'status', 'createdAt', 'updatedAt'] },
+  movies: { table: 'movies', fields: ['id', 'tmdbId', 'title', 'originalTitle', 'synopsis', 'releaseDate', 'genres', 'runtime', 'posterPath', 'backdropPath', 'createdAt', 'updatedAt'] },
+  series: { table: 'tv_series', fields: ['id', 'tmdbId', 'title', 'originalTitle', 'synopsis', 'firstAirDate', 'genres', 'status', 'posterPath', 'backdropPath', 'lastSyncedAt', 'createdAt', 'updatedAt'] },
   seasons: { table: 'seasons', fields: ['id', 'seriesId', 'tmdbId', 'seasonNumber', 'name', 'removedAt'] },
   episodes: { table: 'episodes', fields: ['id', 'seasonId', 'tmdbId', 'episodeNumber', 'title', 'airDate', 'runtime', 'removedAt'] },
   watchHistory: { table: 'watch_history', fields: ['id', 'movieId', 'episodeId', 'watchedOn'] },
@@ -28,7 +28,7 @@ function fromRow(row: Row, fields: string[]): Row {
   return Object.fromEntries(fields.map((f) => {
     let value = row[column(f)];
     if ((f === 'releaseDate' || f === 'firstAirDate') && value === null) value = '';
-    if (['createdAt', 'updatedAt', 'addedAt'].includes(f)) value = new Date(value as string).toISOString();
+    if (['createdAt', 'updatedAt', 'addedAt', 'lastSyncedAt'].includes(f) && value !== null) value = new Date(value as string).toISOString();
     return [f, value];
   }));
 }

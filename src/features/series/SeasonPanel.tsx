@@ -13,11 +13,12 @@ export function SeasonPanel({ season, open, onToggle, onRemove }: {
   season: Season; open: boolean; onToggle: () => void; onRemove: (entryIds: string[]) => void;
 }) {
   const { lib, run, today } = useLibrary();
-  const episodes = episodesOf(lib, season.id);
   const watched = watchedEpisodeIds(lib);
+  // Episode yang hilang dari TMDB hanya tampil jika pernah ditonton.
+  const episodes = episodesOf(lib, season.id).filter((e) => !e.removedAt || watched.has(e.id));
   const seen = episodes.filter((e) => watched.has(e.id)).length;
   // Tombol massal hanya untuk episode yang jelas sudah tayang.
-  const pending = episodes.filter((e) => !watched.has(e.id) && e.airDate !== null && !isUnreleased(e, today));
+  const pending = episodes.filter((e) => !e.removedAt && !watched.has(e.id) && e.airDate !== null && !isUnreleased(e, today));
   const panelId = `panel-${season.id}`;
 
   return (
@@ -54,7 +55,7 @@ export function SeasonPanel({ season, open, onToggle, onRemove }: {
                     <span className="min-w-0">
                       <span className={`block text-sm ${unreleased ? 'text-muted' : ''}`}>{episode.title}</span>
                       <span className="block text-xs text-muted">
-                        {episode.airDate === null ? 'Tanggal tayang tidak diketahui' : `${unreleased ? 'Tayang' : 'Tayang perdana'} ${formatDate(episode.airDate)}`}
+                        {episode.removedAt ? 'Sudah tidak ada di TMDB. ' : ''}{episode.airDate === null ? 'Tanggal tayang tidak diketahui' : `${unreleased ? 'Tayang' : 'Tayang perdana'} ${formatDate(episode.airDate)}`}
                       </span>
                     </span>
                   </label>

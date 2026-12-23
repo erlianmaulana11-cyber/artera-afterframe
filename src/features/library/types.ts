@@ -12,6 +12,8 @@ export interface Movie {
   releaseDate: string;
   genres: string[];
   runtime: number;
+  posterPath: string | null; // path gambar TMDB
+  backdropPath: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,6 +27,9 @@ export interface Series {
   firstAirDate: string;
   genres: string[];
   status: SeriesStatus;
+  posterPath: string | null;
+  backdropPath: string | null;
+  lastSyncedAt: string | null; // sinkronisasi TMDB terakhir
   createdAt: string;
   updatedAt: string;
 }

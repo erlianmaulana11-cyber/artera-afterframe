@@ -27,7 +27,7 @@ export function TitleCard({ title, footer }: { title: TitleRef; footer?: React.R
   return (
     <article className="min-w-0">
       <Link to={href} className="group block">
-        <Poster title={item.title} seed={item.tmdbId} className="transition group-hover:brightness-110" />
+        <Poster title={item.title} seed={item.tmdbId} path={item.posterPath} className="transition group-hover:brightness-110" />
         <h3 className="mt-2 truncate text-sm font-medium group-hover:text-accent">{item.title}</h3>
       </Link>
       <div className="mt-1 flex items-center justify-between gap-2 text-xs">

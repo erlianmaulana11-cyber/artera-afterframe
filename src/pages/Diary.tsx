@@ -50,7 +50,7 @@ export default function Diary() {
               return (
                 <li key={g!.ids[0]} className="flex gap-4 py-4">
                   <time dateTime={g!.date} className="display w-8 shrink-0 text-2xl tabular-nums text-muted" title={formatDate(g!.date)}>{Number(g!.date.slice(8))}</time>
-                  <Link to={movie ? `/movies/${movie.id}` : `/series/${series!.id}`} className="w-12 shrink-0 self-start"><Poster title={item.title} seed={item.tmdbId} /></Link>
+                  <Link to={movie ? `/movies/${movie.id}` : `/series/${series!.id}`} className="w-12 shrink-0 self-start"><Poster title={item.title} seed={item.tmdbId} path={item.posterPath} /></Link>
                   <div className="min-w-0 flex-1">
                     <Link to={movie ? `/movies/${movie.id}` : `/series/${series!.id}`} className="font-medium hover:text-accent">{item.title}</Link>
                     <p className="text-xs text-muted">{movie ? 'Film' : `Series, ${season!.name}, episode ${nums.join(', ')}`}</p>

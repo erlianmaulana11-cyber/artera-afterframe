@@ -16,7 +16,7 @@ function Row({ id }: { id: string }) {
   return (
     <li>
       <Link to={href} className="flex items-center gap-4 py-3 hover:bg-panel">
-        <div className="w-12 shrink-0"><Poster title={item.title} seed={item.tmdbId} /></div>
+        <div className="w-12 shrink-0"><Poster title={item.title} seed={item.tmdbId} path={item.posterPath} /></div>
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium">{item.title}</p>
           <p className="truncate text-xs text-muted">Ditonton {formatDate(lastWatchedOn(lib, { kind: 'movie', id })!)}</p>

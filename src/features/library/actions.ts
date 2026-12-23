@@ -15,9 +15,17 @@ import {
   type TitleRef,
 } from './types';
 
-export type CatalogMovie = Omit<Movie, 'id' | 'createdAt' | 'updatedAt'>;
-export type CatalogSeries = Omit<Series, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
-  seasons: { seasonNumber: number; name: string; episodes: Omit<Episode, 'id' | 'seasonId' | 'tmdbId' | 'removedAt'>[] }[];
+type Images = { posterPath?: string | null; backdropPath?: string | null };
+export type CatalogMovie = Omit<Movie, 'id' | 'createdAt' | 'updatedAt' | keyof Images> & Images;
+export type CatalogSeries = Omit<Series, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'lastSyncedAt' | keyof Images> & Images & {
+  /** Diisi server saat data diambil dari TMDB. */
+  fetchedAt?: string;
+  seasons: {
+    tmdbId?: number;
+    seasonNumber: number;
+    name: string;
+    episodes: (Omit<Episode, 'id' | 'seasonId' | 'tmdbId' | 'removedAt'> & { tmdbId?: number })[];
+  }[];
 };
 
 // crypto.randomUUID tidak ada di halaman http selain localhost (misalnya dibuka dari HP lewat IP laptop),
@@ -40,7 +48,7 @@ const target = (ref: TitleRef) => ({
 
 export function addMovie(lib: Library, item: CatalogMovie, watchedOn: string | null, now: string, id = newId()): Library {
   if (lib.movies.some((m) => m.tmdbId === item.tmdbId)) throw new Error('Film ini sudah ada di arsip.');
-  const movie: Movie = { ...item, id, createdAt: now, updatedAt: now };
+  const movie: Movie = { ...item, posterPath: item.posterPath ?? null, backdropPath: item.backdropPath ?? null, id, createdAt: now, updatedAt: now };
   const next = { ...lib, movies: [...lib.movies, movie] };
   // Film selalu disimpan sekaligus dengan riwayat atau entri Watchlist.
   return watchedOn
@@ -50,15 +58,18 @@ export function addMovie(lib: Library, item: CatalogMovie, watchedOn: string | n
 
 export function addSeries(lib: Library, item: CatalogSeries, status: SeriesStatus, now: string, id = newId()): Library {
   if (lib.series.some((s) => s.tmdbId === item.tmdbId)) throw new Error('Series ini sudah ada di arsip.');
-  const { seasons: catalogSeasons, ...meta } = item;
-  const series: Series = { ...meta, id, status: 'on_hold', createdAt: now, updatedAt: now };
+  const { seasons: catalogSeasons, fetchedAt, ...meta } = item;
+  const series: Series = {
+    ...meta, posterPath: item.posterPath ?? null, backdropPath: item.backdropPath ?? null, lastSyncedAt: fetchedAt ?? null,
+    id, status: 'on_hold', createdAt: now, updatedAt: now,
+  };
   const seasons: Season[] = [];
   const episodes: Episode[] = [];
   for (const s of catalogSeasons) {
     const seasonId = newId();
-    seasons.push({ id: seasonId, seriesId: series.id, tmdbId: item.tmdbId * 100 + s.seasonNumber, seasonNumber: s.seasonNumber, name: s.name, removedAt: null });
+    seasons.push({ id: seasonId, seriesId: series.id, tmdbId: s.tmdbId ?? item.tmdbId * 100 + s.seasonNumber, seasonNumber: s.seasonNumber, name: s.name, removedAt: null });
     for (const e of s.episodes) {
-      episodes.push({ ...e, id: newId(), seasonId, tmdbId: item.tmdbId * 100000 + s.seasonNumber * 1000 + e.episodeNumber, removedAt: null });
+      episodes.push({ ...e, id: newId(), seasonId, tmdbId: e.tmdbId ?? item.tmdbId * 100000 + s.seasonNumber * 1000 + e.episodeNumber, removedAt: null });
     }
   }
   const next = {

@@ -33,6 +33,13 @@ export function parseBackup(text: string): Library {
   for (const t of TABLES) check(Array.isArray(data[t]), `bagian "${t}" tidak ada.`);
   for (const t of TABLES) check(unique(data[t].map((r: { id: string }) => r.id)), `ada ID ganda di "${t}".`);
 
+  // Cadangan lama belum punya kolom gambar TMDB.
+  for (const t of [...data.movies, ...data.series]) {
+    t.posterPath ??= null;
+    t.backdropPath ??= null;
+  }
+  for (const s of data.series) s.lastSyncedAt ??= null;
+
   const movies = new Set(data.movies.map((m) => m.id));
   const series = new Set(data.series.map((s) => s.id));
   const seasons = new Set(data.seasons.map((s) => s.id));
